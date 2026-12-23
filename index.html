@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Food Blocks</title>
+<style>
+  html,body{margin:0;height:100%;background:#2b2118;color:#fff3e0;font-family:system-ui,sans-serif;overflow:hidden;touch-action:none}
+  #wrap{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;gap:10px}
+  #top{display:flex;gap:24px;font-size:18px}
+  #board{background:#4a3728;border-radius:10px;box-shadow:0 6px 18px #0008}
+  #tray{display:flex;gap:18px;height:110px;align-items:center}
+  .slot{width:120px;height:110px;display:flex;align-items:center;justify-content:center;border-radius:10px;background:#3a2a1e}
+  #menu{font-size:14px;max-width:560px;text-align:center;min-height:20px;opacity:.9}
+  #over{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#000a;font-size:28px;flex-direction:column;gap:12px}
+  button{font-size:16px;padding:8px 16px;border-radius:8px;border:0;background:#f4a261;color:#2b2118;cursor:pointer}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="top"><span>Score: <b id="score">0</b></span><span>Combo: <b id="combo">0</b></span><button id="new">New game</button></div>
+  <canvas id="board" width="400" height="400"></canvas>
+  <div id="tray"></div>
+  <div id="menu">Menu: none yet. Clear a row or column to serve the dishes you placed.</div>
+</div>
+<div id="over"><div>Kitchen closed</div><div id="final"></div><button id="again">Play again</button></div>
+<script src="logic.js"></script>
+<script>
+(function () {
+  const FB = window.FoodBlocks;
+  const N = FB.SIZE, CELL = 50, PAD = 0;
+  const canvas = document.getElementById('board');
+  const ctx = canvas.getContext('2d');
+  const trayEl = document.getElementById('tray');
+  let g, drag = null;
+
+  function newGame() {
+    g = FB.createGame(Date.now() % 4294967295);
+    document.getElementById('over').style.display = 'none';
+    document.getElementById('menu').textContent = 'Menu: none yet. Clear a row or column to serve the dishes you placed.';
+    draw(); renderTray(); hud();
+  }
+
+  function hud() {
+    document.getElementById('score').textContent = g.score;
+    document.getElementById('combo').textContent = g.combo;
+  }
+
+  function draw(hover) {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+      const x = c * CELL, y = r * CELL;
+      const tag = g.grid[r][c];
+      ctx.fillStyle = tag ? tag.split('|')[0] : '#5a4433';
+      ctx.fillRect(x + 2, y + 2, CELL - 4, CELL - 4);
+    }
+    if (hover && drag) {
+      const p = drag.piece;
+      const ok = hover.r >= 0 && FB.fits(g.grid, p.cells, hover.r, hover.c);
+      p.cells.forEach(([dr, dc]) => {
+        const rr = hover.r + dr, cc = hover.c + dc;
+        if (rr < 0 || cc < 0 || rr >= N || cc >= N) return;
+        ctx.fillStyle = ok ? 'rgba(255,255,255,.45)' : 'rgba(255,0,0,.35)';
+        ctx.fillRect(cc * CELL + 2, rr * CELL + 2, CELL - 4, CELL - 4);
+      });
+    }
+  }
+
+  function pieceCanvas(piece, size) {
+    const cv = document.createElement('canvas');
+    const maxR = Math.max(...piece.cells.map((x) => x[0])) + 1;
+    const maxC = Math.max(...piece.cells.map((x) => x[1])) + 1;
+    cv.width = maxC * size; cv.height = maxR * size;
+    const cx = cv.getContext('2d');
+    piece.cells.forEach(([r, c]) => {
+      cx.fillStyle = piece.color;
+      cx.fillRect(c * size + 2, r * size + 2, size - 4, size - 4);
+    });
+    return cv;
+  }
+
+  function renderTray() {
+    trayEl.innerHTML = '';
+    g.tray.forEach((p, i) => {
+      const slot = document.createElement('div');
+      slot.className = 'slot';
+      if (p) {
+        const cv = pieceCanvas(p, 28);
+        slot.appendChild(cv);
+        slot.addEventListener('pointerdown', (e) => {
+          drag = { index: i, piece: p, el: cv, x: e.clientX, y: e.clientY };
+          slot.setPointerCapture(e.pointerId);
+        });
+        slot.addEventListener('pointermove', (e) => {
+          if (!drag || drag.index !== i) return;
+          const rect = canvas.getBoundingClientRect();
+          const cellPos = toCell(e.clientX, e.clientY, rect, drag.piece);
+          draw(cellPos);
+        });
+        slot.addEventListener('pointerup', (e) => {
+          if (!drag || drag.index !== i) return;
+          const rect = canvas.getBoundingClientRect();
+          const cellPos = toCell(e.clientX, e.clientY, rect, drag.piece);
+          drag = null;
+          tryPlace(i, cellPos);
+        });
+      }
+      trayEl.appendChild(slot);
+    });
+  }
+
+  // Map a pointer over the canvas to the top-left grid cell of the piece (centered on the grab point).
+  function toCell(x, y, rect, piece) {
+    const sx = canvas.width / rect.width, sy = canvas.height / rect.height;
+    const px = (x - rect.left) * sx, py = (y - rect.top) * sy;
+    const w = Math.max(...piece.cells.map((q) => q[1])) + 1;
+    const h = Math.max(...piece.cells.map((q) => q[0])) + 1;
+    const c = Math.round(px / CELL - w / 2), r = Math.round(py / CELL - h / 2);
+    return { r, c };
+  }
+
+  function tryPlace(index, pos) {
+    const res = FB.place(g, index, pos.r, pos.c);
+    if (!res.ok) { draw(); renderTray(); return; }
+    draw(); renderTray(); hud();
+    const served = Object.entries(res.served || {});
+    if (served.length) {
+      const msg = 'Served: ' + served.map(([k, v]) => v + 'x ' + k).join(', ');
+      document.getElementById('menu').textContent = msg;
+    }
+    if (res.over) {
+      document.getElementById('final').textContent = 'Final score ' + g.score + '. Dishes: ' +
+        (Object.entries(g.served).map(([k, v]) => v + 'x ' + k).join(', ') || 'none');
+      document.getElementById('over').style.display = 'flex';
+    }
+  }
+
+  window.addEventListener('pointerup', () => { if (drag) { drag = null; draw(); } });
+  document.getElementById('new').addEventListener('click', newGame);
+  document.getElementById('again').addEventListener('click', newGame);
+  newGame();
+})();
+</script>
+</body>
+</html>
