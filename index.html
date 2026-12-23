@@ -2,143 +2,442 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#1d1410">
 <title>Food Blocks</title>
 <style>
-  html,body{margin:0;height:100%;background:#2b2118;color:#fff3e0;font-family:system-ui,sans-serif;overflow:hidden;touch-action:none}
-  #wrap{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;gap:10px}
-  #top{display:flex;gap:24px;font-size:18px}
-  #board{background:#4a3728;border-radius:10px;box-shadow:0 6px 18px #0008}
-  #tray{display:flex;gap:18px;height:110px;align-items:center}
-  .slot{width:120px;height:110px;display:flex;align-items:center;justify-content:center;border-radius:10px;background:#3a2a1e}
-  #menu{font-size:14px;max-width:560px;text-align:center;min-height:20px;opacity:.9}
-  #over{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#000a;font-size:28px;flex-direction:column;gap:12px}
-  button{font-size:16px;padding:8px 16px;border-radius:8px;border:0;background:#f4a261;color:#2b2118;cursor:pointer}
+  :root{--ink:#fff3e0;--muted:#cdb89c;--accent:#ff9f1c;--panel:#2e2018}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;
+    background:radial-gradient(ellipse at 50% 30%,#3d2a1f 0%,#1d1410 70%);color:var(--ink);
+    font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif}
+  #wrap{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(6px,1.6vh,14px)}
+  #title{font-size:clamp(28px,6vmin,46px);font-weight:800;letter-spacing:.5px;margin:0;text-shadow:0 3px 0 #7a3b12,0 8px 18px #0009}
+  #title span{color:var(--accent)}
+  #hud{display:flex;gap:clamp(10px,3vw,26px);align-items:center;font-size:clamp(13px,2.4vmin,16px);color:var(--muted)}
+  .stat{background:var(--panel);border-radius:12px;padding:6px 12px;box-shadow:inset 0 -2px 0 #0007}
+  .stat b{display:block;font-size:clamp(18px,3.4vmin,24px);color:var(--ink);font-variant-numeric:tabular-nums}
+  .pop{animation:pop .3s ease-out}
+  @keyframes pop{0%{transform:scale(1)}40%{transform:scale(1.25)}100%{transform:scale(1)}}
+  #boardFrame{position:relative;padding:clamp(8px,1.6vmin,14px);border-radius:18px;background:linear-gradient(#6b4a33,#4a3224);
+    box-shadow:0 14px 30px #000a,inset 0 2px 0 #ffffff22,inset 0 -4px 0 #0005}
+  #board{display:block;width:min(74vmin,440px);height:auto;border-radius:10px;background:#3a2a1e}
+  #tray{display:flex;gap:clamp(8px,2vw,18px);align-items:center;justify-content:center;min-height:clamp(90px,15vh,120px)}
+  .slot{width:clamp(96px,22vmin,130px);height:clamp(90px,17vmin,116px);display:flex;align-items:center;justify-content:center;
+    border-radius:16px;background:linear-gradient(#3f2c20,#2c1f16);box-shadow:inset 0 2px 6px #0008,0 2px 0 #ffffff12;cursor:grab}
+  .slot.empty{opacity:.25;cursor:default}
+  .slot.dragging{opacity:.3}
+  .slot canvas{pointer-events:none}
+  #msg{min-height:22px;font-size:clamp(13px,2.4vmin,16px);color:var(--muted);text-align:center;max-width:90vw}
+  .btn{font:inherit;font-size:clamp(14px,2.6vmin,17px);font-weight:700;padding:10px 20px;border-radius:12px;border:0;cursor:pointer;
+    background:linear-gradient(#ffb347,#ff8a00);color:#2b1a0e;box-shadow:0 4px 0 #9a4d00,0 8px 14px #0007}
+  .btn:active{transform:translateY(3px);box-shadow:0 1px 0 #9a4d00}
+  .btn.ghost{background:#3a2b20;color:var(--ink);box-shadow:0 4px 0 #120c08,0 8px 14px #0007}
+  #controls{display:flex;gap:10px}
+  .overlay{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(12,8,5,.72);backdrop-filter:blur(3px);z-index:10}
+  .overlay.show{display:flex;animation:fade .35s ease-out}
+  @keyframes fade{from{opacity:0}to{opacity:1}}
+  .card{background:linear-gradient(#3e2b1f,#2a1c14);border-radius:22px;padding:clamp(18px,4vmin,30px);width:min(88vw,380px);text-align:center;
+    box-shadow:0 20px 50px #000c,inset 0 2px 0 #ffffff1a}
+  .card h2{margin:0 0 6px;font-size:clamp(22px,4.4vmin,30px)}
+  .card p{margin:8px 0;color:var(--muted);font-size:clamp(13px,2.4vmin,15px);line-height:1.45}
+  .big{font-size:clamp(30px,7vmin,44px);font-weight:800;color:var(--accent);font-variant-numeric:tabular-nums;margin:6px 0}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:10px 0 14px}
+  .chip{background:#2a1c14;border-radius:999px;padding:4px 10px;font-size:13px;box-shadow:inset 0 0 0 1px #ffffff1a}
+  #fx{position:fixed;inset:0;pointer-events:none;z-index:5}
+  #rot{display:none;position:fixed;inset:0;background:#1d1410;align-items:center;justify-content:center;text-align:center;z-index:20;padding:20px}
+  @media (orientation:landscape) and (max-height:500px){#rot{display:none}}
 </style>
 </head>
 <body>
 <div id="wrap">
-  <div id="top"><span>Score: <b id="score">0</b></span><span>Combo: <b id="combo">0</b></span><button id="new">New game</button></div>
-  <canvas id="board" width="400" height="400"></canvas>
+  <h1 id="title">Food <span>Blocks</span></h1>
+  <div id="hud">
+    <div class="stat">Score<b id="score">0</b></div>
+    <div class="stat">Best<b id="best">0</b></div>
+    <div class="stat">Combo<b id="combo">0</b></div>
+  </div>
+  <div id="boardFrame"><canvas id="board" width="400" height="400"></canvas></div>
   <div id="tray"></div>
-  <div id="menu">Menu: none yet. Clear a row or column to serve the dishes you placed.</div>
+  <div id="msg">Drag a dish onto the board. Fill a row or column to serve it.</div>
+  <div id="controls">
+    <button class="btn ghost" id="sound">Sound: On</button>
+    <button class="btn ghost" id="restart">Restart</button>
+  </div>
 </div>
-<div id="over"><div>Kitchen closed</div><div id="final"></div><button id="again">Play again</button></div>
+
+<div class="overlay show" id="titleScreen">
+  <div class="card">
+    <h2>Food Blocks</h2>
+    <p>Block Blast-style puzzle with a food spin. Place three dishes, clear full rows or columns, and build combos.</p>
+    <p>The kitchen closes when no remaining dish fits the board.</p>
+    <button class="btn" id="play">Start cooking</button>
+  </div>
+</div>
+
+<div class="overlay" id="over">
+  <div class="card">
+    <h2>Kitchen closed</h2>
+    <div class="big" id="finalScore">0</div>
+    <p id="finalBest"></p>
+    <div class="chips" id="finalDishes"></div>
+    <button class="btn" id="again">Play again</button>
+  </div>
+</div>
+
+<canvas id="fx"></canvas>
+
 <script src="logic.js"></script>
 <script>
 (function () {
   const FB = window.FoodBlocks;
-  const N = FB.SIZE, CELL = 50, PAD = 0;
+  const N = FB.SIZE;
   const canvas = document.getElementById('board');
   const ctx = canvas.getContext('2d');
+  const fxCanvas = document.getElementById('fx');
+  const fx2 = fxCanvas.getContext('2d');
   const trayEl = document.getElementById('tray');
-  let g, drag = null;
+  const wrap = document.getElementById('wrap');
+  const CELL = canvas.width / N; // logical 50px
+  const BEST_KEY = 'foodblocks.best';
 
-  function newGame() {
-    g = FB.createGame(Date.now() % 4294967295);
-    document.getElementById('over').style.display = 'none';
-    document.getElementById('menu').textContent = 'Menu: none yet. Clear a row or column to serve the dishes you placed.';
-    draw(); renderTray(); hud();
+  let g = null;
+  let state = 'title'; // title | play | over
+  let drag = null;     // {index, piece, x, y, touch}
+  let particles = [], texts = [], flash = null, shake = 0;
+  let soundOn = true, audio = null;
+  let best = 0;
+  try { best = +localStorage.getItem(BEST_KEY) || 0; } catch (e) {}
+  document.getElementById('best').textContent = best;
+
+  // ---------- colour helpers ----------
+  function hexToRgb(h) {
+    const n = parseInt(h.slice(1), 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+  function mix(hex, target, t) {
+    const a = hexToRgb(hex), b = target === 'w' ? [255, 255, 255] : [0, 0, 0];
+    return 'rgb(' + a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(',') + ')';
+  }
+  function rr(c, x, y, w, h, r) {
+    c.beginPath();
+    c.moveTo(x + r, y);
+    c.arcTo(x + w, y, x + w, y + h, r);
+    c.arcTo(x + w, y + h, x, y + h, r);
+    c.arcTo(x, y + h, x, y, r);
+    c.arcTo(x, y, x + w, y, r);
+    c.closePath();
   }
 
-  function hud() {
-    document.getElementById('score').textContent = g.score;
-    document.getElementById('combo').textContent = g.combo;
+  // ---------- drawing primitives ----------
+  // Shaded, glossy food tile. (x, y, s) in the target context's units.
+  function tile(c, x, y, s, color, alpha) {
+    const p = s * 0.07, r = s * 0.2, w = s - p * 2;
+    c.save();
+    c.globalAlpha = alpha == null ? 1 : alpha;
+    c.fillStyle = 'rgba(0,0,0,.35)';
+    rr(c, x + p, y + p + s * 0.07, w, w, r); c.fill();
+    const grad = c.createLinearGradient(0, y + p, 0, y + p + w);
+    grad.addColorStop(0, mix(color, 'w', 0.28));
+    grad.addColorStop(0.55, color);
+    grad.addColorStop(1, mix(color, 'b', 0.28));
+    c.fillStyle = grad;
+    rr(c, x + p, y + p, w, w, r); c.fill();
+    c.strokeStyle = 'rgba(255,255,255,.25)'; c.lineWidth = Math.max(1, s * 0.02);
+    rr(c, x + p + 1, y + p + 1, w - 2, w - 2, r); c.stroke();
+    c.fillStyle = 'rgba(255,255,255,.28)';
+    rr(c, x + p + w * 0.1, y + p + w * 0.08, w * 0.8, w * 0.28, r * 0.6); c.fill();
+    c.restore();
+  }
+  function socket(c, x, y, s) {
+    const p = s * 0.04, r = s * 0.2, w = s - p * 2;
+    c.save();
+    const grad = c.createLinearGradient(0, y, 0, y + s);
+    grad.addColorStop(0, '#24170f'); grad.addColorStop(1, '#3f2c20');
+    c.fillStyle = grad;
+    rr(c, x + p, y + p, w, w, r); c.fill();
+    c.fillStyle = 'rgba(0,0,0,.25)';
+    rr(c, x + p + 2, y + p + 2, w - 4, w - 8, r); c.fill();
+    c.restore();
   }
 
-  function draw(hover) {
+  function drawBoard(hover) {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
+    // Board floor
+    const bg = ctx.createLinearGradient(0, 0, 0, canvas.height);
+    bg.addColorStop(0, '#4a3425'); bg.addColorStop(1, '#362619');
+    ctx.fillStyle = bg; rr(ctx, 0, 0, canvas.width, canvas.height, 10); ctx.fill();
+
     for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
       const x = c * CELL, y = r * CELL;
       const tag = g.grid[r][c];
-      ctx.fillStyle = tag ? tag.split('|')[0] : '#5a4433';
-      ctx.fillRect(x + 2, y + 2, CELL - 4, CELL - 4);
+      if (!tag) { socket(ctx, x, y, CELL); continue; }
+      tile(ctx, x, y, CELL, tag.split('|')[0]);
     }
+    // Ghost preview of the dragged piece
     if (hover && drag) {
-      const p = drag.piece;
-      const ok = hover.r >= 0 && FB.fits(g.grid, p.cells, hover.r, hover.c);
-      p.cells.forEach(([dr, dc]) => {
-        const rr = hover.r + dr, cc = hover.c + dc;
-        if (rr < 0 || cc < 0 || rr >= N || cc >= N) return;
-        ctx.fillStyle = ok ? 'rgba(255,255,255,.45)' : 'rgba(255,0,0,.35)';
-        ctx.fillRect(cc * CELL + 2, rr * CELL + 2, CELL - 4, CELL - 4);
+      const ok = FB.fits(g.grid, drag.piece.cells, hover.r, hover.c);
+      drag.piece.cells.forEach(([dr, dc]) => {
+        const rr_ = hover.r + dr, cc = hover.c + dc;
+        if (rr_ < 0 || cc < 0 || rr_ >= N || cc >= N) return;
+        if (ok) tile(ctx, cc * CELL, rr_ * CELL, CELL, drag.piece.color, 0.5);
+        else tile(ctx, cc * CELL, rr_ * CELL, CELL, '#ff3b3b', 0.35);
       });
+    }
+    // Clear flash over the cells that just cleared
+    if (flash && flash.t > 0) {
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, flash.t * 2) * 0.9;
+      ctx.fillStyle = '#fff';
+      flash.keys.forEach((k) => {
+        const [r, c] = k.split(',').map(Number);
+        rr(ctx, c * CELL + 4, r * CELL + 4, CELL - 8, CELL - 8, 8); ctx.fill();
+      });
+      ctx.restore();
     }
   }
 
   function pieceCanvas(piece, size) {
-    const cv = document.createElement('canvas');
     const maxR = Math.max(...piece.cells.map((x) => x[0])) + 1;
     const maxC = Math.max(...piece.cells.map((x) => x[1])) + 1;
-    cv.width = maxC * size; cv.height = maxR * size;
+    const cv = document.createElement('canvas');
+    const pad = size * 0.1;
+    cv.width = maxC * size + pad * 2; cv.height = maxR * size + pad * 2;
+    cv.style.width = (cv.width / 2) + 'px'; cv.style.height = (cv.height / 2) + 'px';
     const cx = cv.getContext('2d');
-    piece.cells.forEach(([r, c]) => {
-      cx.fillStyle = piece.color;
-      cx.fillRect(c * size + 2, r * size + 2, size - 4, size - 4);
-    });
+    piece.cells.forEach(([r, c]) => tile(cx, pad + c * size, pad + r * size, size, piece.color));
     return cv;
   }
+
+  // ---------- HUD / tray ----------
+  function hud(pop) {
+    const s = document.getElementById('score');
+    s.textContent = g.score;
+    document.getElementById('combo').textContent = g.combo;
+    if (pop) { s.classList.remove('pop'); void s.offsetWidth; s.classList.add('pop'); }
+    if (g.score > best) { best = g.score; document.getElementById('best').textContent = best; }
+  }
+  function setMsg(t) { document.getElementById('msg').textContent = t; }
 
   function renderTray() {
     trayEl.innerHTML = '';
     g.tray.forEach((p, i) => {
       const slot = document.createElement('div');
-      slot.className = 'slot';
+      slot.className = 'slot' + (p ? '' : ' empty');
       if (p) {
-        const cv = pieceCanvas(p, 28);
-        slot.appendChild(cv);
-        slot.addEventListener('pointerdown', (e) => {
-          drag = { index: i, piece: p, el: cv, x: e.clientX, y: e.clientY };
-          slot.setPointerCapture(e.pointerId);
-        });
-        slot.addEventListener('pointermove', (e) => {
-          if (!drag || drag.index !== i) return;
-          const rect = canvas.getBoundingClientRect();
-          const cellPos = toCell(e.clientX, e.clientY, rect, drag.piece);
-          draw(cellPos);
-        });
-        slot.addEventListener('pointerup', (e) => {
-          if (!drag || drag.index !== i) return;
-          const rect = canvas.getBoundingClientRect();
-          const cellPos = toCell(e.clientX, e.clientY, rect, drag.piece);
-          drag = null;
-          tryPlace(i, cellPos);
-        });
+        slot.appendChild(pieceCanvas(p, 26));
+        slot.addEventListener('pointerdown', (e) => startDrag(e, i, p));
       }
       trayEl.appendChild(slot);
     });
   }
 
-  // Map a pointer over the canvas to the top-left grid cell of the piece (centered on the grab point).
-  function toCell(x, y, rect, piece) {
-    const sx = canvas.width / rect.width, sy = canvas.height / rect.height;
-    const px = (x - rect.left) * sx, py = (y - rect.top) * sy;
+  // ---------- audio (synthesised, no assets) ----------
+  function tone(freq, dur, type, vol, when) {
+    if (!soundOn || !audio) return;
+    const t0 = audio.currentTime + (when || 0);
+    const o = audio.createOscillator(), gn = audio.createGain();
+    o.type = type || 'sine'; o.frequency.setValueAtTime(freq, t0);
+    gn.gain.setValueAtTime(0.0001, t0);
+    gn.gain.exponentialRampToValueAtTime(vol || 0.2, t0 + 0.01);
+    gn.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(gn); gn.connect(audio.destination);
+    o.start(t0); o.stop(t0 + dur + 0.05);
+  }
+  function ensureAudio() {
+    if (!audio) { try { audio = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
+    if (audio && audio.state === 'suspended') audio.resume();
+  }
+  const sfx = {
+    place() { tone(330, 0.09, 'triangle', 0.25); },
+    clear(n) { [523, 659, 784, 1046].slice(0, 2 + Math.min(n, 2)).forEach((f, i) => tone(f, 0.22, 'sine', 0.22, i * 0.07)); },
+    bad() { tone(140, 0.12, 'square', 0.08); },
+    over() { [392, 330, 262, 196].forEach((f, i) => tone(f, 0.35, 'triangle', 0.25, i * 0.18)); },
+  };
+
+  // ---------- effects ----------
+  function boardRect() { return canvas.getBoundingClientRect(); }
+  function cellCenterCss(r, c) {
+    const rect = boardRect(), s = rect.width / N;
+    return { x: rect.left + (c + 0.5) * s, y: rect.top + (r + 0.5) * s };
+  }
+  function burst(keys, colors) {
+    keys.forEach((k, idx) => {
+      const [r, c] = k.split(',').map(Number);
+      const p = cellCenterCss(r, c);
+      for (let i = 0; i < 4; i++) {
+        const a = Math.random() * Math.PI * 2, sp = 60 + Math.random() * 200;
+        particles.push({ x: p.x, y: p.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 120, life: 0.7 + Math.random() * 0.4,
+          size: 4 + Math.random() * 5, color: colors[idx] || '#ffd166' });
+      }
+    });
+  }
+  function popText(text, x, y, color) { texts.push({ text, x, y, life: 1.1, color }); }
+
+  // Keys of cells that a placement would clear, with their colours (computed before logic clears them).
+  function predictClears(piece, r, c) {
+    const copy = g.grid.map((row) => row.slice());
+    piece.cells.forEach(([dr, dc]) => { copy[r + dr][c + dc] = piece.color + '|' + piece.name; });
+    const { rows, cols } = FB.findClears(copy);
+    const keys = new Set();
+    rows.forEach((rr_) => { for (let cc = 0; cc < N; cc++) keys.add(rr_ + ',' + cc); });
+    cols.forEach((cc) => { for (let rr_ = 0; rr_ < N; rr_++) keys.add(rr_ + ',' + cc); });
+    const list = [...keys];
+    return { keys: list, colors: list.map((k) => { const [a, b] = k.split(',').map(Number); return (copy[a][b] || '|').split('|')[0] || '#ffd166'; }), lines: rows.length + cols.length };
+  }
+
+  // ---------- input ----------
+  function boardCellFromPointer(x, y, piece, touch) {
+    const rect = boardRect(), s = rect.width / N;
+    const py = y - rect.top - (touch ? 70 : 0); // lift the piece above the finger on touch
+    const px = x - rect.left;
     const w = Math.max(...piece.cells.map((q) => q[1])) + 1;
     const h = Math.max(...piece.cells.map((q) => q[0])) + 1;
-    const c = Math.round(px / CELL - w / 2), r = Math.round(py / CELL - h / 2);
-    return { r, c };
+    return { r: Math.round(py / s - h / 2), c: Math.round(px / s - w / 2) };
   }
+  function startDrag(e, index, piece) {
+    if (state !== 'play' || drag) return;
+    ensureAudio();
+    drag = { index, piece, x: e.clientX, y: e.clientY, touch: e.pointerType !== 'mouse' };
+    e.currentTarget.classList.add('dragging');
+    e.preventDefault();
+  }
+  window.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    drag.x = e.clientX; drag.y = e.clientY;
+    drawBoard(boardCellFromPointer(e.clientX, e.clientY, drag.piece, drag.touch));
+  });
+  window.addEventListener('pointerup', (e) => {
+    if (!drag) return;
+    const d = drag; drag = null;
+    const pos = boardCellFromPointer(e.clientX, e.clientY, d.piece, d.touch);
+    const rect = boardRect();
+    const inside = e.clientX >= rect.left - 30 && e.clientX <= rect.right + 30 && e.clientY >= rect.top - 60 && e.clientY <= rect.bottom + 30;
+    if (inside && FB.fits(g.grid, d.piece.cells, pos.r, pos.c)) tryPlace(d.index, pos);
+    else { sfx.bad(); renderTray(); drawBoard(); }
+  });
+  window.addEventListener('pointercancel', () => { drag = null; renderTray(); drawBoard(); });
 
   function tryPlace(index, pos) {
+    const piece = g.tray[index];
+    const pre = predictClears(piece, pos.r, pos.c);
     const res = FB.place(g, index, pos.r, pos.c);
-    if (!res.ok) { draw(); renderTray(); return; }
-    draw(); renderTray(); hud();
-    const served = Object.entries(res.served || {});
-    if (served.length) {
-      const msg = 'Served: ' + served.map(([k, v]) => v + 'x ' + k).join(', ');
-      document.getElementById('menu').textContent = msg;
+    if (!res.ok) { sfx.bad(); renderTray(); drawBoard(); return; }
+
+    sfx.place();
+    if (res.lines > 0) {
+      sfx.clear(g.combo);
+      flash = { keys: new Set(pre.keys), t: 0.35 };
+      burst(pre.keys, pre.colors);
+      shake = 0.25 + Math.min(g.combo, 5) * 0.05;
+      const label = g.combo >= 6 ? 'Michelin Star!' : g.combo >= 4 ? 'Feast Mode!' : g.combo >= 2 ? 'Combo x' + g.combo + '!' : res.lines >= 2 ? 'Double Serve!' : 'Delicious!';
+      const rect = boardRect();
+      popText(label, rect.left + rect.width / 2, rect.top + rect.height * 0.12, '#ffd166');
+      popText('+' + res.points, rect.left + rect.width / 2, rect.top + rect.height * 0.5, '#fff3e0');
+      if (res.lines >= 1 && g.combo > 1) setMsg('Served: ' + Object.entries(res.served).map(([k, v]) => v + 'x ' + k).join(', '));
+      else setMsg('Served: ' + (Object.entries(res.served).map(([k, v]) => v + 'x ' + k).join(', ') || 'nothing yet'));
+    } else {
+      setMsg(g.combo === 0 ? 'Keep building. Full rows and columns serve dishes.' : '');
     }
-    if (res.over) {
-      document.getElementById('final').textContent = 'Final score ' + g.score + '. Dishes: ' +
-        (Object.entries(g.served).map(([k, v]) => v + 'x ' + k).join(', ') || 'none');
-      document.getElementById('over').style.display = 'flex';
-    }
+    hud(res.lines > 0);
+    renderTray(); drawBoard();
+
+    if (res.over) endGame();
   }
 
-  window.addEventListener('pointerup', () => { if (drag) { drag = null; draw(); } });
-  document.getElementById('new').addEventListener('click', newGame);
+  function endGame() {
+    state = 'over';
+    const newBest = g.score >= best && g.score > 0;
+    try { localStorage.setItem(BEST_KEY, String(best)); } catch (e) {}
+    document.getElementById('finalScore').textContent = g.score;
+    document.getElementById('finalBest').textContent = newBest ? 'New best. Keep it going.' : 'Best: ' + best;
+    const dishes = Object.entries(g.served);
+    document.getElementById('finalDishes').innerHTML = dishes.length
+      ? dishes.map(([k, v]) => '<span class="chip">' + v + 'x ' + k + '</span>').join('')
+      : '<span class="chip">No dishes served</span>';
+    sfx.over();
+    setTimeout(() => document.getElementById('over').classList.add('show'), 650);
+  }
+
+  function newGame() {
+    ensureAudio();
+    g = FB.createGame(Date.now() % 4294967295);
+    state = 'play';
+    drag = null; particles = []; texts = []; flash = null;
+    document.getElementById('over').classList.remove('show');
+    document.getElementById('titleScreen').classList.remove('show');
+    setMsg('Drag a dish onto the board. Fill a row or column to serve it.');
+    drawBoard(); renderTray(); hud(false);
+  }
+
+  // ---------- UI wiring ----------
+  document.getElementById('play').addEventListener('click', newGame);
   document.getElementById('again').addEventListener('click', newGame);
-  newGame();
+  document.getElementById('restart').addEventListener('click', () => { if (state !== 'title') newGame(); });
+  document.getElementById('sound').addEventListener('click', (e) => {
+    soundOn = !soundOn; ensureAudio();
+    e.currentTarget.textContent = 'Sound: ' + (soundOn ? 'On' : 'Off');
+  });
+
+  // ---------- render loop ----------
+  function resizeFx() {
+    const dpr = window.devicePixelRatio || 1;
+    fxCanvas.width = innerWidth * dpr; fxCanvas.height = innerHeight * dpr;
+    fx2.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener('resize', resizeFx); resizeFx();
+
+  let last = performance.now();
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+
+    if (flash) { flash.t -= dt; if (flash.t <= 0) { flash = null; drawBoard(); } else drawBoard(); }
+    if (shake > 0) { shake -= dt; const m = Math.max(0, shake) * 14; wrap.style.transform = 'translate(' + (Math.random() - 0.5) * m + 'px,' + (Math.random() - 0.5) * m + 'px)'; }
+    else if (wrap.style.transform) wrap.style.transform = '';
+
+    particles.forEach((p) => { p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 420 * dt; });
+    particles = particles.filter((p) => p.life > 0);
+    texts.forEach((t) => { t.life -= dt; t.y -= 40 * dt; });
+    texts = texts.filter((t) => t.life > 0);
+
+    fx2.clearRect(0, 0, innerWidth, innerHeight);
+    particles.forEach((p) => {
+      fx2.globalAlpha = Math.max(0, p.life);
+      fx2.fillStyle = p.color;
+      fx2.fillRect(p.x, p.y, p.size, p.size);
+    });
+    texts.forEach((t) => {
+      fx2.globalAlpha = Math.min(1, t.life * 2);
+      fx2.font = '800 ' + (t.text[0] === '+' ? 22 : 26) + 'px "Trebuchet MS", system-ui, sans-serif';
+      fx2.textAlign = 'center';
+      fx2.lineWidth = 6; fx2.strokeStyle = 'rgba(30,18,10,.85)';
+      fx2.strokeText(t.text, t.x, t.y);
+      fx2.fillStyle = t.color; fx2.fillText(t.text, t.x, t.y);
+    });
+    fx2.globalAlpha = 1;
+
+    // Dragged piece follows the finger/mouse
+    if (drag) {
+      const rect = boardRect(), s = drag.touch ? Math.max(24, rect.width / N * 0.9) : rect.width / N;
+      const cellPos = boardCellFromPointer(drag.x, drag.y, drag.piece, drag.touch);
+      const onBoard = cellPos.r >= -1 && cellPos.c >= -1 && cellPos.r <= N && cellPos.c <= N;
+      const ox = drag.x - (Math.max(...drag.piece.cells.map((q) => q[1])) + 1) * s / 2;
+      const oy = drag.y - (drag.touch ? 70 : 0) - (Math.max(...drag.piece.cells.map((q) => q[0])) + 1) * s / 2;
+      if (!onBoard) {
+        drag.piece.cells.forEach(([r, c]) => {
+          fx2.save(); fx2.globalAlpha = 0.9;
+          fx2.fillStyle = drag.piece.color;
+          rr(fx2, ox + c * s + 2, oy + r * s + 2, s - 4, s - 4, s * 0.2); fx2.fill();
+          fx2.restore();
+        });
+      }
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+
+  // Initial board for the title screen
+  g = FB.createGame(1); drawBoard(); renderTray();
 })();
 </script>
 </body>
