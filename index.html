@@ -130,11 +130,27 @@
   }
 
   // ---------- drawing primitives ----------
+  // Food art per dish name (assets/*.png). Falls back to the shaded tile if an image is missing.
+  const FOOD_ART = {};
+  const FOOD_FILES = { 'Dumpling': 'dumpling', 'Hot Dog': 'hotdog', 'Breadstick': 'breadstick',
+    'Pizza Slice': 'pizza', 'Taco': 'taco', 'Pie Wedge': 'piewedge', 'Sushi Roll': 'sushi' };
+  Object.entries(FOOD_FILES).forEach(([name, file]) => {
+    const img = new Image();
+    img.onload = () => { FOOD_ART[name] = img; drawBoard(); renderTray(); };
+    img.src = 'assets/' + file + '.png';
+  });
+
   // Shaded, glossy food tile. (x, y, s) in the target context's units.
-  function tile(c, x, y, s, color, alpha) {
+  // `name` (optional) draws the food art on top of the tile.
+  function tile(c, x, y, s, color, alpha, name) {
     const p = s * 0.07, r = s * 0.2, w = s - p * 2;
     c.save();
     c.globalAlpha = alpha == null ? 1 : alpha;
+    if (name && FOOD_ART[name]) {
+      c.drawImage(FOOD_ART[name], x + s * 0.02, y + s * 0.02, s * 0.96, s * 0.96);
+      c.restore();
+      return;
+    }
     c.fillStyle = 'rgba(0,0,0,.35)';
     rr(c, x + p, y + p + s * 0.07, w, w, r); c.fill();
     const grad = c.createLinearGradient(0, y + p, 0, y + p + w);
@@ -172,7 +188,8 @@
       const x = c * CELL, y = r * CELL;
       const tag = g.grid[r][c];
       if (!tag) { socket(ctx, x, y, CELL); continue; }
-      tile(ctx, x, y, CELL, tag.split('|')[0]);
+      const [col, nm] = tag.split('|');
+      tile(ctx, x, y, CELL, col, 1, nm);
     }
     // Ghost preview of the dragged piece
     if (hover && drag) {
@@ -180,7 +197,7 @@
       drag.piece.cells.forEach(([dr, dc]) => {
         const rr_ = hover.r + dr, cc = hover.c + dc;
         if (rr_ < 0 || cc < 0 || rr_ >= N || cc >= N) return;
-        if (ok) tile(ctx, cc * CELL, rr_ * CELL, CELL, drag.piece.color, 0.5);
+        if (ok) tile(ctx, cc * CELL, rr_ * CELL, CELL, drag.piece.color, 0.6, drag.piece.name);
         else tile(ctx, cc * CELL, rr_ * CELL, CELL, '#ff3b3b', 0.35);
       });
     }
@@ -205,7 +222,7 @@
     cv.width = maxC * size + pad * 2; cv.height = maxR * size + pad * 2;
     cv.style.width = (cv.width / 2) + 'px'; cv.style.height = (cv.height / 2) + 'px';
     const cx = cv.getContext('2d');
-    piece.cells.forEach(([r, c]) => tile(cx, pad + c * size, pad + r * size, size, piece.color));
+    piece.cells.forEach(([r, c]) => tile(cx, pad + c * size, pad + r * size, size, piece.color, 1, piece.name));
     return cv;
   }
 
