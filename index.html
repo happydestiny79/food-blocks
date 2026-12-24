@@ -220,7 +220,7 @@
     const cv = document.createElement('canvas');
     const pad = size * 0.1;
     cv.width = maxC * size + pad * 2; cv.height = maxR * size + pad * 2;
-    cv.style.width = (cv.width / 2) + 'px'; cv.style.height = (cv.height / 2) + 'px';
+    cv.style.width = cv.width + 'px'; cv.style.height = cv.height + 'px';
     const cx = cv.getContext('2d');
     piece.cells.forEach(([r, c]) => tile(cx, pad + c * size, pad + r * size, size, piece.color, 1, piece.name));
     return cv;
@@ -242,7 +242,7 @@
       const slot = document.createElement('div');
       slot.className = 'slot' + (p ? '' : ' empty');
       if (p) {
-        slot.appendChild(pieceCanvas(p, 26));
+        slot.appendChild(pieceCanvas(p, 34));
         slot.addEventListener('pointerdown', (e) => startDrag(e, i, p));
       }
       trayEl.appendChild(slot);
